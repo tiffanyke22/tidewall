@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TIDEWALL — Hold the Lantern Harbor</title>
+<style>
+  :root{
+    --ink:#eaf2f8; --dim:#9fb6c9; --panel:#122636; --panel2:#0d1e2e;
+    --amber:#ffb347; --amber2:#ff8c42; --teal:#3fd0c9; --red:#ff6b6b;
+    --gold:#ffd166; --line:#24455e;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; user-select:none; -webkit-user-select:none;}
+  html,body{height:100%; overflow:hidden;}
+  body{
+    font-family:"Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    background:radial-gradient(1200px 700px at 30% -10%, #1b3a52 0%, #0a1a29 55%, #06121e 100%);
+    color:var(--ink); display:flex; flex-direction:column;
+  }
+  header{
+    display:flex; align-items:center; gap:18px; padding:8px 16px;
+    background:linear-gradient(180deg, rgba(18,38,54,.95), rgba(13,30,46,.95));
+    border-bottom:1px solid var(--line); flex:0 0 auto;
+  }
+  header h1{font-size:24px; letter-spacing:4px; font-weight:800;}
+  header h1 .tide{color:var(--teal);} header h1 .wall{color:var(--amber);}
+  header .tag{color:var(--dim); font-size:13px; letter-spacing:.4px;}
+  header .spacer{flex:1;}
+  .stat{display:flex; flex-direction:column; align-items:center; min-width:74px;
+    background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:4px 10px;}
+  .stat b{font-size:19px; line-height:1.1;}
+  .stat span{font-size:10px; letter-spacing:2px; color:var(--dim); text-transform:uppercase;}
+  .stat.gold b{color:var(--gold);} .stat.lives b{color:var(--red);}
+  .stat.wave b{color:var(--teal);} .stat.score b{color:var(--amber);}
+  main{flex:1; display:flex; min-height:0;}
+  #wrap{flex:1; position:relative; min-width:0;}
+  canvas{position:absolute; inset:0; width:100%; height:100%; display:block; cursor:pointer;}
+  aside{
+    flex:0 0 296px; background:linear-gradient(180deg, var(--panel), var(--panel2));
+    border-left:1px solid var(--line); padding:12px; overflow-y:auto; display:flex; flex-direction:column; gap:10px;
+  }
+  @media (max-width:1150px){ aside{flex-basis:252px;} header .tag{display:none;} }
+  .box{background:rgba(6,18,30,.55); border:1px solid var(--line); border-radius:12px; padding:10px 12px;}
+  .box h3{font-size:11px; letter-spacing:2.5px; color:var(--dim); text-transform:uppercase; margin-bottom:6px;}
+  #tideInfo{font-size:14px; line-height:1.45;}
+  #tideInfo b{color:var(--teal);}
+  #nextInfo{font-size:13px; color:var(--dim); line-height:1.5;}
+  .card{
+    display:flex; gap:10px; align-items:center; width:100%; text-align:left; cursor:pointer;
+    background:linear-gradient(180deg,#173349,#102636); color:var(--ink);
+    border:1px solid var(--line); border-radius:12px; padding:8px 10px; margin-bottom:8px;
+    font-family:inherit; transition:transform .08s, border-color .08s, box-shadow .08s;
+  }
+  .card:hover{transform:translateY(-1px); border-color:var(--teal);}
+  .card.sel{border-color:var(--amber); box-shadow:0 0 0 1px var(--amber), 0 0 14px rgba(255,179,71,.35);}
+  .card:disabled{opacity:.42; cursor:not-allowed; transform:none;}
+  .card .icon{font-size:26px; width:38px; height:38px; flex:0 0 38px; display:flex; align-items:center; justify-content:center;
+    background:rgba(6,18,30,.6); border-radius:9px; border:1px solid var(--line);}
+  .card .nm{font-weight:700; font-size:14px;}
+  .card .ds{font-size:11.5px; color:var(--dim); line-height:1.35;}
+  .card .cost{margin-left:auto; color:var(--gold); font-weight:800; font-size:15px; white-space:nowrap;}
+  .card .key{font-size:10px; color:var(--dim); border:1px solid var(--line); border-radius:4px; padding:0 4px; margin-left:6px;}
+  #startBtn{
+    width:100%; padding:14px; font-size:18px; font-weight:800; letter-spacing:1.5px; cursor:pointer;
+    color:#231303; background:linear-gradient(180deg,#ffc46b,#ff8c42); border:none; border-radius:12px;
+    box-shadow:0 4px 18px rgba(255,140,66,.35); font-family:inherit;
+  }
+  #startBtn:hover:not(:disabled){filter:brightness(1.08);}
+  #startBtn:disabled{opacity:.45; cursor:not-allowed; box-shadow:none;}
+  .row{display:flex; gap:8px;}
+  .btn{
+    flex:1; padding:9px 4px; font-size:13px; font-weight:700; cursor:pointer; font-family:inherit;
+    color:var(--ink); background:#173349; border:1px solid var(--line); border-radius:10px;
+  }
+  .btn:hover{border-color:var(--teal);}
+  .btn.on{border-color:var(--amber); color:var(--amber);}
+  #selPanel{display:none;}
+  #selPanel .nm{font-weight:800; font-size:15px; margin-bottom:4px;}
+  #selPanel .ds{font-size:12.5px; color:var(--dim); line-height:1.5; margin-bottom:8px;}
+  #hint{min-height:34px; font-size:13px; color:var(--amber); line-height:1.4;}
+  .help{font-size:12px; color:var(--dim); line-height:1.65;}
+  .help b{color:var(--ink);}
+  /* overlays */
+  #overlay{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    background:rgba(4,12,20,.62); backdrop-filter:blur(3px); z-index:5; padding:18px;
+  }
+  #overlay.hidden{display:none;}
+  .sheet{
+    max-width:640px; width:100%; max-height:100%; overflow-y:auto; text-align:center;
+    background:linear-gradient(180deg,#16324a,#0c2033); border:1px solid #2c5878; border-radius:20px;
+    padding:30px 36px; box-shadow:0 24px 70px rgba(0,0,0,.6);
+  }
+  .sheet h2{font-size:46px; letter-spacing:6px; font-weight:900; margin-bottom:4px;}
+  .sheet h2 .tide{color:var(--teal);} .sheet h2 .wall{color:var(--amber);}
+  .sheet .hook{color:var(--amber); font-size:16px; font-style:italic; margin-bottom:16px;}
+  .sheet p{color:#cfe0ee; font-size:14.5px; line-height:1.65; margin-bottom:12px; text-align:left;}
+  .sheet ul{text-align:left; color:#cfe0ee; font-size:14px; line-height:1.75; margin:0 0 16px 20px;}
+  .sheet b{color:#fff;} .sheet .amber{color:var(--amber);} .sheet .teal{color:var(--teal);}
+  .bigbtn{
+    padding:14px 42px; font-size:18px; font-weight:800; letter-spacing:1px; cursor:pointer; font-family:inherit;
+    color:#231303; background:linear-gradient(180deg,#ffc46b,#ff8c42); border:none; border-radius:12px;
+    box-shadow:0 6px 22px rgba(255,140,66,.4); margin:4px;
+  }
+  .bigbtn:hover{filter:brightness(1.08);}
+  .bigbtn.ghost{background:#173349; color:var(--ink); border:1px solid var(--line); box-shadow:none;}
+  .boons{display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:8px;}
+  .boon{
+    flex:1 1 150px; max-width:190px; cursor:pointer; font-family:inherit; color:var(--ink);
+    background:linear-gradient(180deg,#1a3d59,#102a40); border:1px solid #2c5878; border-radius:16px; padding:18px 14px;
+    transition:transform .1s, border-color .1s, box-shadow .1s;
+  }
+  .boon:hover{transform:translateY(-3px); border-color:var(--amber); box-shadow:0 10px 26px rgba(0,0,0,.45);}
+  .boon .ic{font-size:34px; margin-bottom:8px;}
+  .boon .nm{font-weight:800; font-size:15px; margin-bottom:6px;}
+  .boon .ds{font-size:12.5px; color:var(--dim); line-height:1.5;}
+  .finalscore{font-size:20px; margin:10px 0 16px;} .finalscore b{color:var(--gold); font-size:28px;}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="tide">TIDE</span><span class="wall">WALL</span></h1>
+  <div class="tag">Hold the lantern harbor — the sea redraws the battlefield every wave.</div>
+  <div class="spacer"></div>
+  <div class="stat gold"><b id="gold">0</b><span>Gold</span></div>
+  <div class="stat lives"><b id="lives">0</b><span>Town</span></div>
+  <div class="stat wave"><b id="wave">–</b><span>Wave</span></div>
+  <div class="stat score"><b id="score">0</b><span>Score</span></div>
+</header>
+<main>
+  <div id="wrap">
+    <canvas id="board"></canvas>
+    <div id="overlay"></div>
+  </div>
+  <aside>
+    <button id="startBtn">▶&nbsp; SEND THE WAVE</button>
+    <div class="row">
+      <button class="btn" id="speedBtn">Speed 1×</button>
+      <button class="btn" id="pauseBtn">⏸ Pause</button>
+      <button class="btn" id="muteBtn">🔊 Sound</button>
+    </div>
+    <div class="box">
+      <h3>🌊 Tide forecast</h3>
+      <div id="tideInfo"></div>
+      <div id="nextInfo"></div>
+    </div>
+    <div class="box">
+      <h3>Build defenses</h3>
+      <div id="cards"></div>
+      <div id="hint"></div>
+    </div>
+    <div class="box" id="selPanel"></div>
+    <div class="box help">
+      <h3>How to hold the harbor</h3>
+      <b>Click a card, then a tile</b> to build. Click a tower to upgrade or sell it.
+      The dotted line is the creatures' path — bend it with walls, but you can never seal it shut.<br>
+      <b>Tide:</b> each wave floods low ground (pips = height). Flooded towers can't fire —
+      except stilted Lanterns. Eels and jellies <i>love</i> the flood and shortcut through it.<br>
+      <b>Synergy:</b> Lanterns beside other towers make them fire 15% faster.<br>
+      <b>Keys:</b> 1–4 build · Space send wave · P pause · F speed · Esc cancel.
+      <div id="best" style="margin-top:6px;color:var(--gold);"></div>
+    </div>
+  </aside>
+</main>
+
+<script>
+"use strict";
+/* ============================================================
+   TIDEWALL — a tide-driven tower defense.
+   One file, no assets: canvas art + WebAudio sound.
+   ============================================================ */
+const COLS = 18, ROWS = 11;
+const GOAL = {x: COLS - 1, y: 5};
+const SPAWNS = [{x:0,y:2},{x:0,y:8}];
+const FINAL_WAVE = 12;
+const key = (x,y) => x + "," + y;
+const clamp = (v,a,b) => v<a?a:(v>b?b:v);
+const dist2 = (ax,ay,bx,by) => { const dx=ax-bx, dy=ay-by; return dx*dx+dy*dy; };
+// deterministic hash for terrain decoration / elevation
+function hash(x,y){ let h = (x*374761393 + y*668265263) ^ 0x5bf03635; h = (h ^ (h>>13)) * 1274126177; return ((h ^ (h>>16)) >>> 0) / 4294967295; }
+
+/* ---------- terrain & tide ---------- */
+const ELEV = [];
+for (let y=0;y<ROWS;y++){ ELEV.push([]); for (let x=0;x<COLS;x++){
+  const r = hash(x*3+11, y*7+5);
+  ELEV[y].push(r<0.24?0 : r<0.55?1 : r<0.86?2 : 3);
+}}
+// carve a guaranteed dry causeway so a land path always exists at high tide:
+// a winding ridge across the flats, with dry branches to both spawn channels and the gate
+const ridgeY = [];
+for (let x=0;x<COLS;x++) ridgeY.push(Math.round(5 + Math.sin(x/2.6)*2.2));
+function raise(x,y){ if (x>=0&&x<COLS&&y>=0&&y<ROWS) ELEV[y][x] = Math.max(ELEV[y][x], 2); }
+for (let x=0;x<COLS;x++){
+  raise(x, ridgeY[x]);
+  if (x+1<COLS){ // vertical connector so diagonal steps stay connected
+    const a=ridgeY[x], b=ridgeY[x+1];
+    for (let y=Math.min(a,b); y<=Math.max(a,b); y++) raise(x+1, y);
+  }
+}
+for (const s of SPAWNS){ // dry branch from each channel to the ridge
+  const a=s.y, b=ridgeY[1];
+  for (let y=Math.min(a,b); y<=Math.max(a,b); y++) raise(1, y);
+  raise(0, s.y);
+}
+{ const a=ridgeY[COLS-2], b=GOAL.y; // dry branch from ridge to the town gate
+  for (let y=Math.min(a,b); y<=Math.max(a,b); y++) raise(COLS-2, y); }
+ELEV[GOAL.y][GOAL.x] = 3;
+for (const s of SPAWNS) ELEV[s.y][s.x] = 3;
+const TIDE_SEQ = [0,0,1,1,2,1,0,1,2,2,1,2];           // tide level per wave 1..12
+const TIDE_NAMES = ["Low tide — the flats are dry","Rising tide — low ground floods","HIGH TIDE — only high ground stays dry"];
+function tideForWave(w){ return TIDE_SEQ[(w-1) % TIDE_SEQ.length]; }
+function flooded(x,y,tide){ return ELEV[y][x] < tide; }
+
+/* ---------- definitions ---------- */
+const TOWERS = {
+  lantern:{name:"Lantern Post", icon:"🏮", cost:50,  range:2.7, dmg:8,  rate:2.3, projSpeed:11,
+           desc:"Fast shots. On stilts — fires even when flooded. Boosts neighbours."},
+  bell:   {name:"Fog Bell",     icon:"🔔", cost:90,  range:2.3, dmg:13, rate:0.75, projSpeed:8, splash:1.0, slow:0.45, slowDur:1.7,
+           desc:"Tolling shockwave: splash damage + slows everything it touches."},
+  harpoon:{name:"Harpoon Rig",  icon:"🎯", cost:120, range:4.3, dmg:62, rate:0.45, projSpeed:16, pierce:true,
+           desc:"Long range, huge damage, ignores armor. Made for turtles & bosses."},
+  wall:   {name:"Tide-Gate Wall",icon:"🧱", cost:20, range:0, dmg:0, rate:0,
+           desc:"Cheap stone blocker. Bend the path into a killing maze. Cost rises per wall."},
+};
+const ENEMIES = {
+  mite:  {name:"Mite",        hp:14,   speed:1.55, bounty:3,   dmg:1, armor:0, r:0.20, swim:true},
+  crab:  {name:"Shore Crab",  hp:38,   speed:0.88, bounty:6,   dmg:1, armor:0, r:0.30, swim:false},
+  eel:   {name:"Glass Eel",   hp:30,   speed:1.55, bounty:8,   dmg:1, armor:0, r:0.24, swim:true},
+  jelly: {name:"Lantern Jelly",hp:64,  speed:0.95, bounty:11,  dmg:1, armor:0, r:0.32, swim:true, splits:2},
+  turtle:{name:"Barnacle Turtle",hp:190,speed:0.52, bounty:14,  dmg:2, armor:4, r:0.38, swim:false},
+  hermit:{name:"Hermit Knight",hp:120, speed:1.12, bounty:16,  dmg:2, armor:3, r:0.32, swim:false},
+  boss:  {name:"THE LEVIATHAN",hp:1650,speed:0.40, bounty:300, dmg:10,armor:2, r:0.62, swim:true, boss:true},
+};
+function hpMult(w){ return 1 + (w-1)*0.35 + Math.max(0,w-FINAL_WAVE)*0.45; }
+
+/* wave composition: list of [type, count, gapSeconds] groups, interleaved by the spawner */
+function buildWave(w){
+  const q = [];
+  const add = (type,n,gap,spawn) => { for(let i=0;i<n;i++) q.push({type, gap, spawn:(spawn!==undefined?spawn:(i%2))}); };
+  switch(w){
+    case 1: add("crab",8,1.1,0); break;
+    case 2: add("crab",12,0.9,0); add("eel",3,0.8,0); break;
+    case 3: add("crab",10,0.8); add("eel",6,0.6); break;
+    case 4: add("eel",10,0.5); add("crab",10,0.7); add("turtle",1,1,0); break;
+    case 5: add("crab",16,0.55); add("jelly",4,1.0); add("turtle",2,2.5); break;
+    case 6: add("eel",14,0.42); add("jelly",6,0.9); add("crab",10,0.6); break;
+    case 7: add("turtle",4,2.2); add("crab",14,0.5); add("eel",8,0.5); break;
+    case 8: add("hermit",6,1.1); add("jelly",8,0.8); add("eel",10,0.45); break;
+    case 9: add("crab",22,0.4); add("turtle",5,1.8); add("hermit",5,1.0); break;
+    case 10:add("eel",20,0.34); add("jelly",10,0.7); add("hermit",6,0.9); break;
+    case 11:add("turtle",7,1.6); add("hermit",9,0.8); add("jelly",8,0.7); add("eel",12,0.4); break;
+    case 12:add("crab",12,0.5); add("boss",1,1,0); add("eel",10,0.5); add("jelly",6,0.8); add("hermit",6,0.9); break;
+    default:{ // endless scaling
+      const k = w - FINAL_WAVE;
+      add("crab",16+k*2,0.4); add("eel",12+k,0.35); add("jelly",8+k,0.6);
+      add("turtle",5+k,1.4); add("hermit",7+k,0.7);
+      if (w % 3 === 0) add("boss",1,1,0);
+    }
+  }
+  if (w < 4) for (const e of q) e.spawn = 0;   // second channel opens on wave 4
+  return q;
+}
+
+/* ---------- pathfinding (Dijkstra; swimmers prefer water) ---------- */
+function findPath(start, blocked, tide, swim){
+  const cost = new Map(), prev = new Map(), done = new Set();
+  const sk = key(start.x,start.y);
+  cost.set(sk,0);
+  const open = [{x:start.x,y:start.y,c:0}];
+  while (open.length){
+    let bi=0; for (let i=1;i<open.length;i++) if (open[i].c<open[bi].c) bi=i;
+    const cur = open.splice(bi,1)[0], ck = key(cur.x,cur.y);
+    if (done.has(ck)) continue; done.add(ck);
+    if (cur.x===GOAL.x && cur.y===GOAL.y){
+      const path=[]; let k=ck;
+      while (k){ const [px,py]=k.split(",").map(Number); path.push({x:px,y:py}); k=prev.get(k); }
+      return path.reverse();
+    }
+    for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nx=cur.x+dx, ny=cur.y+dy;
+      if (nx<0||ny<0||nx>=COLS||ny>=ROWS) continue;
+      const nk=key(nx,ny);
+      if (blocked.has(nk)) continue;
+      if (nx===COLS-1 && ny!==GOAL.y) continue;              // town wall, one gate
+      const wet = flooded(nx,ny,tide);
+      if (wet && !swim) continue;
+      const step = swim ? (wet?0.55:1.5) : 1;
+      const nc = cur.c + step;
+      if (nc < (cost.get(nk)===undefined?Infinity:cost.get(nk))){
+        cost.set(nk,nc); prev.set(nk,ck); open.push({x:nx,y:ny,c:nc});
+      }
+    }
+  }
+  return null;
+}
+
+/* ---------- state ---------- */
+const S = {
+  phase:"title",            // title | build | wave | boon | win | lose
+  gold:0, lives:0, wave:1, score:0, kills:0, leaked:0,
+  towers:[], enemies:[], projs:[], parts:[], floats:[],
+  queue:[], spawnTimer:0, speed:1, paused:false, endless:false,
+  buildSel:null, selTower:null, hover:null, time:0, shake:0, flash:0,
+  boons:{lantern:0,bell:0,harpoon:0,rate:0,tax:0,stilts:0},
+  best:0, muted:false,
+};
+try { S.best = parseInt(localStorage.getItem("tidewall_best")||"0",10)||0;
+      S.muted = localStorage.getItem("tidewall_muted")==="1"; } catch(e){}
+function tideNow(){ return tideForWave(S.wave); }
+function blockedSet(extra){
+  const b = new Set();
+  for (const t of S.towers) b.add(key(t.x,t.y));
+  if (extra) b.add(key(extra.x,extra.y));
+  return b;
+}
+function costOf(type){
+  if (type==="wall") return TOWERS.wall.cost + 5*S.towers.filter(t=>t.type==="wall").length;
+  return TOWERS[type].cost;
+}
+function towerAt(x,y){ return S.towers.find(t=>t.x===x&&t.y===y) || null; }
+
+/* placement rules — the path can be bent, never sealed (checked at HIGH tide, the worst case) */
+function canPlace(x,y,type){
+  if (x<1 || x>=COLS-1 || y<0 || y>=ROWS) return {ok:false, why:"Build on the flats, not in the channels or the town."};
+  if (towerAt(x,y)) return {ok:false, why:"Something already stands there."};
+  if (S.gold < costOf(type)) return {ok:false, why:"Not enough gold."};
+  for (const e of S.enemies) if (Math.floor(e.x)===x && Math.floor(e.y)===y)
+    return {ok:false, why:"A creature is standing there!"};
+  const blocked = blockedSet({x,y});
+  for (const s of SPAWNS)
+    if (!findPath(s, blocked, 2, false))
+      return {ok:false, why:"That would seal the harbor path at high tide — the town forbids it."};
+  return {ok:true};
+}
+function placeAt(x,y,type){
+  const chk = canPlace(x,y,type);
+  if (!chk.ok){ setHint(chk.why); sfx("deny"); return false; }
+  const cost = costOf(type);
+  S.gold -= cost;
+  S.towers.push({x,y,type,lvl:1,invested:cost,cd:0,angle:-Math.PI/2,flash:0,recoil:0});
+  burst(x+0.5,y+0.5,"#ffd166",10,1.6);
+  sfx("place"); refreshUI(); repathAll();
+  if (S.gold < costOf(type)) S.buildSel = null;
+  return true;
+}
+function upgradeCost(t){ return Math.round(TOWERS[t.type].cost * 0.75 * t.lvl); }
+function towerStats(t){
+  const b = TOWERS[t.type], lv = t.lvl-1;
+  let dmg = b.dmg * Math.pow(1.75,lv), rate = b.rate * Math.pow(1.12,lv), range = b.range + 0.28*lv;
+  if (t.type==="lantern") dmg *= 1 + 0.25*S.boons.lantern;
+  if (t.type==="bell")    dmg *= 1 + 0.25*S.boons.bell;
+  if (t.type==="harpoon") dmg *= 1 + 0.25*S.boons.harpoon;
+  rate *= 1 + 0.12*S.boons.rate;
+  // synergy: each adjacent Lantern Post (not itself) speeds this tower up
+  let syn = 0;
+  for (const o of S.towers) if (o!==t && o.type==="lantern" && Math.abs(o.x-t.x)+Math.abs(o.y-t.y)===1) syn++;
+  rate *= 1 + 0.15*Math.min(syn,3);
+  const wet = flooded(t.x,t.y,tideNow());
+  const submerged = wet && t.type!=="lantern" && t.type!=="wall";
+  return {dmg,rate,range,syn,submerged,wet};
+}
+
+/* ---------- enemies ---------- */
+function spawnEnemy(type, spawnIdx, atPos){
+  const d = ENEMIES[type], m = d.boss ? (1+(S.wave-1)*0.16) : hpMult(S.wave);
+  const start = atPos ? {x:clamp(Math.floor(atPos.x),0,COLS-2), y:clamp(Math.floor(atPos.y),0,ROWS-1)}
+                      : SPAWNS[spawnIdx||0];
+  const e = {
+    type, x: atPos?atPos.x:start.x+0.5, y: atPos?atPos.y:start.y+0.5,
+    hp: d.hp*m, maxhp: d.hp*m, speed: d.speed*(0.92+Math.random()*0.16),
+    bounty: d.bounty, dmg: d.dmg, armor: d.armor, r: d.r, swim: d.swim, boss: !!d.boss,
+    slowT:0, slowF:1, travelled:0, wob: Math.random()*6.28, spawnT:0, dead:false, leaked:false,
+    path:null, wp:1,
+  };
+  e.path = findPath(start, blockedSet(), tideNow(), e.swim) ||
+           findPath(start, blockedSet(), 0, true) || [start, GOAL];
+  S.enemies.push(e);
+  return e;
+}
+function repathAll(){
+  const blocked = blockedSet(), tide = tideNow();
+  for (const e of S.enemies){
+    const cur = {x:clamp(Math.floor(e.x),0,COLS-1), y:clamp(Math.floor(e.y),0,ROWS-1)};
+    const p = findPath(cur, blocked, tide, e.swim) || findPath(cur, blocked, 0, true);
+    if (p){ e.path = p; e.wp = Math.min(1, p.length-1); }
+  }
+}
+function damage(e, raw, pierce){
+  if (e.dead) return;
+  const dealt = pierce ? raw : Math.max(1, raw - e.armor);
+  e.hp -= dealt; e.hitT = 0.12;
+  if (e.hp <= 0 && !e.dead){
+    e.dead = true; S.kills++;
+    S.gold += e.bounty; S.score += e.bounty*10 + (e.boss?1000:0);
+    addFloat(e.x, e.y-0.4, "+"+e.bounty+"g", "#ffd166");
+    burst(e.x, e.y, e.boss?"#ff8c42":"#bfe8ff", e.boss?60:14, e.boss?3.2:2.0);
+    if (e.boss){ S.shake = Math.max(S.shake, 0.55); sfx("bossdie"); setHint("🌊 THE LEVIATHAN IS DOWN! The harbor erupts!"); }
+    else sfx("die");
+    const splits = ENEMIES[e.type].splits||0;
+    for (let i=0;i<splits;i++)
+      spawnEnemy("mite",0,{x:e.x+(Math.random()-0.5)*0.5, y:e.y+(Math.random()-0.5)*0.5});
+  }
+}
+
+/* ---------- game flow ---------- */
+function newGame(){
+  S.phase="build"; S.gold=230; S.lives=20; S.wave=1; S.score=0; S.kills=0; S.leaked=0;
+  S.towers=[]; S.enemies=[]; S.projs=[]; S.parts=[]; S.floats=[]; S.queue=[];
+  S.speed=1; S.paused=false; S.endless=false; S.buildSel=null; S.selTower=null; S.shake=0; S.flash=0;
+  S.boons={lantern:0,bell:0,harpoon:0,rate:0,tax:0,stilts:0};
+  hideOverlay(); refreshUI();
+  setHint("Wave 1 is coming at low tide. Build Lantern Posts near the dotted path, then send the wave!");
+}
+function startWave(){
+  if (S.phase!=="build") return;
+  S.phase="wave"; S.queue = buildWave(S.wave); S.spawnTimer = 0.4; S.paused=false;
+  repathAll(); sfx("horn");
+  setHint(S.wave===FINAL_WAVE && !S.endless ? "⚠️ Something enormous is moving in the deep channel…" :
+          "Wave "+S.wave+" — "+TIDE_NAMES[tideNow()].split("—")[0].trim()+". Hold the gate!");
+  refreshUI();
+}
+const BOON_POOL = [
+  {id:"gold",   icon:"🪙", name:"Salvage Rights",  desc:"+95 gold from last night's wrecks.", apply:()=>{S.gold+=95;}},
+  {id:"repair", icon:"🏠", name:"Town Repairs",    desc:"Restore 4 town health (max 30).", apply:()=>{S.lives=Math.min(30,S.lives+4);}},
+  {id:"lantern",icon:"🏮", name:"Bright Oil",      desc:"Lantern Posts deal +25% damage, forever.", apply:()=>{S.boons.lantern++;}},
+  {id:"bell",   icon:"🔔", name:"Deep Bronze",     desc:"Fog Bells deal +25% damage, forever.", apply:()=>{S.boons.bell++;}},
+  {id:"harpoon",icon:"🎯", name:"Sharpened Heads", desc:"Harpoon Rigs deal +25% damage, forever.", apply:()=>{S.boons.harpoon++;}},
+  {id:"rate",   icon:"⚙️", name:"Swift Hands",     desc:"Every tower fires 12% faster, forever.", apply:()=>{S.boons.rate++;}},
+  {id:"tax",    icon:"⚓", name:"Harbor Tax",      desc:"+28 gold after every wave, forever.", apply:()=>{S.boons.tax++;}},
+  {id:"stilts", icon:"🦩", name:"Stilt Crews", once:true, desc:"Flooded towers now fire at half speed instead of shutting down.", apply:()=>{S.boons.stilts=1;}},
+];
+let pendingBoons = [];
+function waveCleared(){
+  const bonus = 36 + S.wave*5 + 28*S.boons.tax;
+  const interest = Math.min(30, Math.floor(S.gold*0.05));
+  S.gold += bonus + interest;
+  S.score += 100*S.wave + S.lives*5;
+  if (S.wave===FINAL_WAVE && !S.endless){ endGame(true); return; }
+  S.phase="boon";
+  const pool = BOON_POOL.filter(b=>!(b.once && S.boons.stilts));
+  pendingBoons = [];
+  while (pendingBoons.length<3 && pool.length)
+    pendingBoons.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+  showBoons(bonus, interest);
+  refreshUI();
+}
+function chooseBoon(i){
+  if (S.phase!=="boon" || !pendingBoons[i]) return;
+  pendingBoons[i].apply();
+  S.wave++; S.phase="build"; hideOverlay(); repathAll();
+  setHint("Wave "+S.wave+" next — "+TIDE_NAMES[tideNow()]+". Rebuild for the water that's coming.");
+  sfx("coin"); refreshUI();
+}
+function endGame(won){
+  S.phase = won ? "win" : "lose";
+  S.score += won ? S.lives*50 + S.gold : 0;
+  if (S.score > S.best){ S.best = S.score; try{localStorage.setItem("tidewall_best",String(S.best));}catch(e){} }
+  sfx(won?"win":"lose");
+  if (!won) S.shake = 0.8;
+  showEnd(won); refreshUI();
+}
+function continueEndless(){
+  S.endless = true; S.wave = FINAL_WAVE+1; S.phase="build"; hideOverlay(); refreshUI();
+  setHint("Endless tide: the sea keeps coming, and it keeps getting angrier. How long can the lanterns burn?");
+}
+
+/* ---------- simulation ---------- */
+function update(dt){
+  S.time += dt;
+  if (S.shake>0) S.shake = Math.max(0, S.shake - dt*1.6);
+  if (S.flash>0) S.flash = Math.max(0, S.flash - dt*2.2);
+  // particles & floaters always drift
+  for (let i=S.parts.length-1;i>=0;i--){ const p=S.parts[i];
+    p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=2.2*dt; p.life-=dt;
+    if (p.life<=0) S.parts.splice(i,1); }
+  for (let i=S.floats.length-1;i>=0;i--){ const f=S.floats[i];
+    f.y-=0.55*dt; f.life-=dt; if (f.life<=0) S.floats.splice(i,1); }
+  if (S.phase!=="wave") return;
+
+  // spawning
+  if (S.queue.length){
+    S.spawnTimer -= dt;
+    if (S.spawnTimer<=0){
+      const n = S.queue.shift();
+      spawnEnemy(n.type, n.spawn);
+      S.spawnTimer = n.gap;
+    }
+  }
+  const tide = tideNow();
+  // enemies move along their path
+  for (const e of S.enemies){
+    if (e.dead || e.leaked) continue;
+    if (e.hitT>0) e.hitT-=dt;
+    if (e.slowT>0){ e.slowT-=dt; if (e.slowT<=0) e.slowF=1; }
+    if (e.boss){ e.spawnT-=dt;
+      if (e.spawnT<=0){ e.spawnT=4.5; spawnEnemy("mite",0,{x:e.x,y:e.y}); burst(e.x,e.y,"#7fe7dc",8,1.4); } }
+    let move = e.speed * e.slowF * dt;
+    // swimmers surge in floodwater, crawl on dry flats
+    if (e.swim) move *= flooded(clamp(Math.floor(e.x),0,COLS-1),clamp(Math.floor(e.y),0,ROWS-1),tide) ? 1.25 : 0.72;
+    while (move>0 && e.wp < e.path.length){
+      const t = e.path[e.wp], tx=t.x+0.5, ty=t.y+0.5;
+      const dx=tx-e.x, dy=ty-e.y, d=Math.hypot(dx,dy);
+      if (d<=move){ e.x=tx; e.y=ty; e.travelled+=d; move-=d; e.wp++; }
+      else { e.x+=dx/d*move; e.y+=dy/d*move; e.travelled+=move; move=0; }
+    }
+    if (e.wp>=e.path.length){           // reached the town gate
+      e.leaked = true; S.leaked++; S.lives -= e.dmg; S.flash = 0.7;
+      S.shake = Math.max(S.shake, e.boss?0.8:0.3);
+      addFloat(GOAL.x+0.3, GOAL.y+0.2, "-"+e.dmg+" 🏠", "#ff6b6b");
+      burst(GOAL.x+0.4, GOAL.y+0.5, "#ff6b6b", 22, 2.4);
+      sfx("leak");
+      if (S.lives<=0){ S.lives=0; endGame(false); return; }
+    }
+  }
+  // towers fire
+  for (const t of S.towers){
+    if (t.type==="wall") continue;
+    if (t.flash>0) t.flash-=dt;
+    if (t.recoil>0) t.recoil-=dt*4;
+    const st = towerStats(t);
+    if (st.submerged && !S.boons.stilts) continue;
+    t.cd -= dt * (st.submerged ? 0.5 : 1);
+    if (t.cd>0) continue;
+    let best=null, bestProg=-1;
+    const cx=t.x+0.5, cy=t.y+0.5, r2=st.range*st.range;
+    for (const e of S.enemies){
+      if (e.dead||e.leaked) continue;
+      if (dist2(cx,cy,e.x,e.y)<=r2 && e.travelled>bestProg){ bestProg=e.travelled; best=e; }
+    }
+    if (best){
+      t.cd = 1/st.rate; t.angle = Math.atan2(best.y-cy, best.x-cx);
+      t.flash = 0.09; t.recoil = 1;
+      S.projs.push({x:cx,y:cy,target:best,type:t.type,dmg:st.dmg,
+                    speed:TOWERS[t.type].projSpeed, splash:TOWERS[t.type].splash||0,
+                    slow:TOWERS[t.type].slow||0, slowDur:TOWERS[t.type].slowDur||0,
+                    pierce:!!TOWERS[t.type].pierce});
+      sfx(t.type==="bell"?"bell":t.type==="harpoon"?"harpoon":"shoot");
+    } else t.cd = Math.min(t.cd, 0.05);
+  }
+  // projectiles home in
+  for (let i=S.projs.length-1;i>=0;i--){
+    const p=S.projs[i];
+    if (!p.target || p.target.dead || p.target.leaked){ S.projs.splice(i,1); continue; }
+    const dx=p.target.x-p.x, dy=p.target.y-p.y, d=Math.hypot(dx,dy), step=p.speed*dt;
+    if (d<=Math.max(step,0.12)){
+      if (p.splash>0){
+        burst(p.target.x,p.target.y,"#ffd9a0",16,2.2); sfx("boom");
+        for (const e of S.enemies){
+          if (e.dead||e.leaked) continue;
+          if (dist2(p.target.x,p.target.y,e.x,e.y) <= p.splash*p.splash){
+            if (p.slow){ e.slowF = Math.min(e.slowF, 1-p.slow); e.slowT = Math.max(e.slowT, p.slowDur); }
+            damage(e, p.dmg, p.pierce);
+          }
+        }
+      } else {
+        burst(p.target.x,p.target.y,"#ffe9b8",5,1.3);
+        damage(p.target, p.dmg, p.pierce);
+      }
+      S.projs.splice(i,1);
+    } else { p.x+=dx/d*step; p.y+=dy/d*step; }
+  }
+  S.enemies = S.enemies.filter(e=>!e.dead && !e.leaked);
+  if (!S.queue.length && !S.enemies.length && S.phase==="wave") waveCleared();
+  refreshStats();
+}
+function burst(x,y,color,n,power){
+  for (let i=0;i<n && S.parts.length<350;i++){
+    const a=Math.random()*6.283, v=(0.4+Math.random()*0.9)*power;
+    S.parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-0.8,life:0.35+Math.random()*0.45,
+                  max:0.8,color,r:0.03+Math.random()*0.05});
+  }
+}
+function addFloat(x,y,text,color){ S.floats.push({x,y,text,color,life:1.15}); }
+
+/* ---------- sound (WebAudio, starts on first user gesture) ---------- */
+let AC=null, lastSfx={};
+function ensureAudio(){
+  if (!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+  if (AC && AC.state==="suspended") AC.resume();
+}
+function tone(f0,f1,dur,type,vol,when){
+  if (!AC || S.muted) return;
+  const t0 = AC.currentTime + (when||0);
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type=type; o.frequency.setValueAtTime(f0,t0);
+  o.frequency.exponentialRampToValueAtTime(Math.max(30,f1), t0+dur);
+  g.gain.setValueAtTime(vol,t0); g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+  o.connect(g); g.connect(AC.destination); o.start(t0); o.stop(t0+dur+0.02);
+}
+function sfx(name){
+  if (!AC || S.muted) return;
+  const now = performance.now();
+  const gap = {shoot:70,harpoon:90,bell:140,die:60,boom:120}[name]||0;
+  if (gap && lastSfx[name] && now-lastSfx[name]<gap) return;
+  lastSfx[name]=now;
+  switch(name){
+    case "place": tone(190,90,0.14,"triangle",0.20); tone(520,760,0.10,"sine",0.10,0.03); break;
+    case "deny":  tone(150,110,0.16,"square",0.07); break;
+    case "shoot": tone(880,520,0.07,"sine",0.045); break;
+    case "harpoon":tone(320,90,0.16,"sawtooth",0.06); break;
+    case "bell":  tone(660,655,0.5,"sine",0.13); tone(990,985,0.35,"sine",0.06); break;
+    case "boom":  tone(140,50,0.22,"triangle",0.16); break;
+    case "die":   tone(420,140,0.12,"triangle",0.06); break;
+    case "bossdie":tone(90,40,0.9,"sawtooth",0.22); tone(523,523,0.3,"triangle",0.14,0.25); tone(784,784,0.45,"triangle",0.14,0.5); break;
+    case "leak":  tone(220,70,0.35,"square",0.13); break;
+    case "horn":  tone(196,196,0.32,"triangle",0.18); tone(294,294,0.42,"triangle",0.18,0.22); break;
+    case "coin":  tone(988,988,0.09,"sine",0.10); tone(1319,1319,0.18,"sine",0.10,0.08); break;
+    case "win":   [523,659,784,1047].forEach((f,i)=>tone(f,f,0.4,"triangle",0.15,i*0.16)); break;
+    case "lose":  [392,330,262,196].forEach((f,i)=>tone(f,f*0.97,0.5,"triangle",0.15,i*0.22)); break;
+  }
+}
+
+/* ============================================================
+   Rendering + UI (browser only)
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const canvas = $("board"), ctx = canvas.getContext("2d"), wrap = $("wrap");
+let view = {w:960,h:600,cell:40,ox:0,oy:0,dpr:1};
+function fit(){
+  const w = wrap.clientWidth||960, h = wrap.clientHeight||600;
+  view.dpr = Math.min(2, window.devicePixelRatio||1);
+  canvas.width = Math.round(w*view.dpr); canvas.height = Math.round(h*view.dpr);
+  view.w=w; view.h=h;
+  view.cell = Math.min(w/COLS, h/ROWS);
+  view.ox = (w - view.cell*COLS)/2; view.oy = (h - view.cell*ROWS)/2;
+}
+window.addEventListener("resize", fit);
+const PX = x => view.ox + x*view.cell, PY = y => view.oy + y*view.cell;
+
+const ELEV_COLORS = ["#7d6c4e","#97835c","#b09a6b","#c8ae7d"];
+function draw(){
+  const {w,h,cell} = view, t = S.time, tide = tideNow();
+  ctx.setTransform(view.dpr,0,0,view.dpr,0,0);
+  // sea backdrop
+  const g = ctx.createLinearGradient(0,0,0,h);
+  g.addColorStop(0,"#0d2c42"); g.addColorStop(1,"#071a29");
+  ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+  ctx.save();
+  if (S.shake>0) ctx.translate((Math.random()-0.5)*S.shake*14,(Math.random()-0.5)*S.shake*14);
+  // tiles
+  for (let y=0;y<ROWS;y++) for (let x=0;x<COLS;x++){
+    const px=PX(x), py=PY(y), el=ELEV[y][x];
+    ctx.fillStyle = ELEV_COLORS[el];
+    ctx.fillRect(px,py,cell+0.5,cell+0.5);
+    // speckles
+    ctx.fillStyle="rgba(60,45,25,0.25)";
+    for (let i=0;i<3;i++){
+      const hx=hash(x*9+i,y*13), hy=hash(x*5,y*17+i);
+      ctx.fillRect(px+hx*cell, py+hy*cell, 2.2, 2.2);
+    }
+    // height pips (top-left corner)
+    ctx.fillStyle="rgba(255,244,214,0.75)";
+    for (let i=0;i<el;i++) ctx.fillRect(px+3+i*5, py+3, 3.4, 3.4);
+    if (flooded(x,y,tide)){
+      const depth = tide-el;
+      ctx.fillStyle = "rgba(30,105,160,"+(0.52+0.16*depth)+")";
+      ctx.fillRect(px,py,cell+0.5,cell+0.5);
+      ctx.strokeStyle="rgba(190,235,255,0.5)"; ctx.lineWidth=1.4; ctx.beginPath();
+      const wy = py + cell*(0.35+0.3*hash(x,y)) + Math.sin(t*2.2 + x*1.3 + y)*2;
+      ctx.moveTo(px+3,wy);
+      ctx.quadraticCurveTo(px+cell*0.5, wy-3.5, px+cell-3, wy);
+      ctx.stroke();
+    }
+    ctx.strokeStyle="rgba(20,35,45,0.28)"; ctx.lineWidth=1;
+    ctx.strokeRect(px+0.5,py+0.5,cell-1,cell-1);
+  }
+  // spawn channels
+  for (let i=0;i<SPAWNS.length;i++){
+    const s=SPAWNS[i], open = S.wave>=4 || i===0;
+    const px=PX(s.x), py=PY(s.y);
+    ctx.fillStyle = open ? "#123f5c" : "#5c5340";
+    ctx.fillRect(px,py,cell,cell);
+    if (open){
+      ctx.strokeStyle="rgba(140,220,255,"+(0.55+0.35*Math.sin(t*3+i))+")"; ctx.lineWidth=2.4;
+      ctx.beginPath(); ctx.arc(px+cell/2,py+cell/2,cell*(0.24+0.05*Math.sin(t*3+i)),0,6.283); ctx.stroke();
+      ctx.fillStyle="#bfe8ff"; ctx.font="bold "+Math.round(cell*0.34)+"px sans-serif";
+      ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.fillText("≫",px+cell/2,py+cell/2+1);
+    } else {
+      ctx.fillStyle="rgba(255,244,214,0.8)"; ctx.font=Math.round(cell*0.3)+"px sans-serif";
+      ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText("🪨",px+cell/2,py+cell/2);
+    }
+  }
+  // town (right column)
+  for (let y=0;y<ROWS;y++){
+    const px=PX(COLS-1), py=PY(y);
+    if (y===GOAL.y){
+      ctx.fillStyle="#3a2c1c"; ctx.fillRect(px,py,cell,cell);
+      ctx.strokeStyle="#ffb347"; ctx.lineWidth=3;
+      ctx.strokeRect(px+3,py+3,cell-6,cell-6);
+      ctx.fillStyle="#ffd166"; ctx.font="bold "+Math.round(cell*0.4)+"px sans-serif";
+      ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText("⌂",px+cell/2,py+cell/2);
+    } else {
+      ctx.fillStyle="#4a3a28"; ctx.fillRect(px,py,cell+0.5,cell+0.5);
+      const hh=hash(99,y);
+      ctx.fillStyle="#6b4a2f";   // roof
+      ctx.beginPath();
+      ctx.moveTo(px+cell*0.12,py+cell*0.42); ctx.lineTo(px+cell*0.5,py+cell*0.14);
+      ctx.lineTo(px+cell*0.88,py+cell*0.42); ctx.closePath(); ctx.fill();
+      ctx.fillStyle="#8a6a48"; ctx.fillRect(px+cell*0.2,py+cell*0.42,cell*0.6,cell*0.48);
+      const lit = 0.65+0.35*Math.sin(t*2.4+y*1.7+hh*9);
+      ctx.fillStyle="rgba(255,190,90,"+lit+")";
+      ctx.fillRect(px+cell*0.32,py+cell*0.55,cell*0.14,cell*0.18);
+      ctx.fillRect(px+cell*0.56,py+cell*0.55,cell*0.14,cell*0.18);
+    }
+  }
+  // path preview (build phase)
+  if (S.phase==="build" || S.phase==="title"){
+    const blocked=blockedSet();
+    drawPath(findPath(SPAWNS[0],blocked,tide,false),"rgba(255,230,170,0.85)");
+    if (S.wave>=4) drawPath(findPath(SPAWNS[1],blocked,tide,false),"rgba(255,230,170,0.6)");
+    drawPath(findPath(SPAWNS[0],blocked,tide,true),"rgba(110,225,255,0.55)");
+  }
+  // hover ghost + range
+  if (S.hover && S.buildSel && (S.phase==="build"||S.phase==="wave")){
+    const {x,y}=S.hover, ok=canPlace(x,y,S.buildSel).ok;
+    const px=PX(x), py=PY(y);
+    if (TOWERS[S.buildSel].range>0){
+      ctx.fillStyle= ok?"rgba(255,209,102,0.13)":"rgba(255,107,107,0.13)";
+      ctx.strokeStyle= ok?"rgba(255,209,102,0.7)":"rgba(255,107,107,0.7)"; ctx.lineWidth=1.6;
+      ctx.beginPath(); ctx.arc(px+cell/2,py+cell/2,TOWERS[S.buildSel].range*cell,0,6.283);
+      ctx.fill(); ctx.stroke();
+    }
+    ctx.fillStyle= ok?"rgba(120,255,170,0.35)":"rgba(255,90,90,0.45)";
+    ctx.fillRect(px+2,py+2,cell-4,cell-4);
+    ctx.font=Math.round(cell*0.55)+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.globalAlpha=0.85; ctx.fillText(TOWERS[S.buildSel].icon,px+cell/2,py+cell/2); ctx.globalAlpha=1;
+  }
+  if (S.selTower){
+    const st=towerStats(S.selTower);
+    if (st.range>0){
+      ctx.fillStyle="rgba(63,208,201,0.10)"; ctx.strokeStyle="rgba(63,208,201,0.75)"; ctx.lineWidth=1.6;
+      ctx.beginPath(); ctx.arc(PX(S.selTower.x+0.5),PY(S.selTower.y+0.5),st.range*cell,0,6.283);
+      ctx.fill(); ctx.stroke();
+    }
+  }
+  for (const tw of S.towers) drawTower(tw,t);
+  // enemies sorted by y for depth
+  const sorted=[...S.enemies].sort((a,b)=>a.y-b.y);
+  for (const e of sorted) drawEnemy(e,t);
+  // projectiles
+  for (const p of S.projs){
+    const px=PX(p.x), py=PY(p.y);
+    if (p.type==="harpoon"){
+      const a=Math.atan2(p.target.y-p.y,p.target.x-p.x);
+      ctx.strokeStyle="#e8f4ff"; ctx.lineWidth=2.6; ctx.beginPath();
+      ctx.moveTo(px-Math.cos(a)*cell*0.34,py-Math.sin(a)*cell*0.34);
+      ctx.lineTo(px+Math.cos(a)*cell*0.16,py+Math.sin(a)*cell*0.16); ctx.stroke();
+    } else {
+      const col = p.type==="bell" ? "#ffd9a0" : "#ffe9a8";
+      const rg=ctx.createRadialGradient(px,py,0,px,py,cell*0.22);
+      rg.addColorStop(0,"#ffffff"); rg.addColorStop(0.4,col); rg.addColorStop(1,"rgba(255,180,80,0)");
+      ctx.fillStyle=rg; ctx.beginPath(); ctx.arc(px,py,cell*0.22,0,6.283); ctx.fill();
+    }
+  }
+  // particles & floaters
+  for (const p of S.parts){
+    ctx.globalAlpha=clamp(p.life/p.max,0,1); ctx.fillStyle=p.color;
+    ctx.beginPath(); ctx.arc(PX(p.x),PY(p.y),Math.max(1.2,p.r*cell),0,6.283); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  ctx.font="bold "+Math.max(12,Math.round(cell*0.34))+"px sans-serif";
+  ctx.textAlign="center"; ctx.textBaseline="middle";
+  for (const f of S.floats){
+    ctx.globalAlpha=clamp(f.life,0,1);
+    ctx.fillStyle="rgba(0,0,0,0.55)"; ctx.fillText(f.text,PX(f.x)+1,PY(f.y)+1);
+    ctx.fillStyle=f.color; ctx.fillText(f.text,PX(f.x),PY(f.y));
+  }
+  ctx.globalAlpha=1;
+  ctx.restore();
+  // dusk vignette + leak flash
+  const vg=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*0.42,w/2,h/2,Math.max(w,h)*0.75);
+  vg.addColorStop(0,"rgba(6,16,30,0)"); vg.addColorStop(1,"rgba(6,16,30,0.42)");
+  ctx.fillStyle=vg; ctx.fillRect(0,0,w,h);
+  if (S.flash>0){ ctx.fillStyle="rgba(255,60,60,"+(S.flash*0.20)+")"; ctx.fillRect(0,0,w,h); }
+  if (S.paused && S.phase==="wave"){
+    ctx.fillStyle="rgba(4,12,20,0.45)"; ctx.fillRect(0,0,w,h);
+    ctx.fillStyle="#fff"; ctx.font="800 40px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText("⏸ PAUSED",w/2,h/2);
+  }
+}
+function drawPath(path,color){
+  if (!path || path.length<2) return;
+  const cell=view.cell;
+  ctx.fillStyle=color;
+  for (let i=1;i<path.length;i++){
+    const a=path[i-1], b=path[i];
+    for (let s=0.25;s<1;s+=0.25){
+      const x=a.x+(b.x-a.x)*s+0.5, y=a.y+(b.y-a.y)*s+0.5;
+      const pulse=0.75+0.25*Math.sin(S.time*4 - i*0.7);
+      ctx.globalAlpha=0.75*pulse;
+      ctx.beginPath(); ctx.arc(PX(x),PY(y),Math.max(1.6,cell*0.055),0,6.283); ctx.fill();
+    }
+  }
+  ctx.globalAlpha=1;
+}
+function drawTower(tw,t){
+  const cell=view.cell, cx=PX(tw.x+0.5), cy=PY(tw.y+0.5);
+  const st=towerStats(tw);
+  // stone base
+  ctx.fillStyle="#5d5348"; ctx.beginPath(); ctx.ellipse(cx,cy+cell*0.30,cell*0.36,cell*0.14,0,0,6.283); ctx.fill();
+  ctx.fillStyle="#77695a"; ctx.beginPath(); ctx.ellipse(cx,cy+cell*0.26,cell*0.33,cell*0.13,0,0,6.283); ctx.fill();
+  if (tw.type==="wall"){
+    ctx.fillStyle="#6e6257"; ctx.fillRect(cx-cell*0.4,cy-cell*0.3,cell*0.8,cell*0.58);
+    ctx.fillStyle="#857668";
+    for (let r=0;r<3;r++) for (let c=0;c<3;c++)
+      ctx.fillRect(cx-cell*0.38+c*cell*0.26+(r%2)*cell*0.06, cy-cell*0.28+r*cell*0.19, cell*0.22, cell*0.15);
+    ctx.fillStyle="#4c4238"; ctx.fillRect(cx-cell*0.42,cy-cell*0.38,cell*0.84,cell*0.1);
+  } else if (tw.type==="lantern"){
+    ctx.strokeStyle="#3d2c1c"; ctx.lineWidth=Math.max(2,cell*0.07);
+    ctx.beginPath(); ctx.moveTo(cx,cy+cell*0.3); ctx.lineTo(cx,cy-cell*0.22); ctx.stroke();
+    const glow=0.8+0.2*Math.sin(t*3.2+tw.x*1.3+tw.y);
+    const rg=ctx.createRadialGradient(cx,cy-cell*0.3,0,cx,cy-cell*0.3,cell*0.85*glow);
+    rg.addColorStop(0,"rgba(255,205,110,0.55)"); rg.addColorStop(1,"rgba(255,170,70,0)");
+    ctx.fillStyle=rg; ctx.beginPath(); ctx.arc(cx,cy-cell*0.3,cell*0.85*glow,0,6.283); ctx.fill();
+    ctx.fillStyle="#8a2f23"; ctx.fillRect(cx-cell*0.17,cy-cell*0.47,cell*0.34,cell*0.07);
+    ctx.fillStyle= tw.flash>0 ? "#fff3cf" : "#ffb347";
+    ctx.beginPath(); ctx.ellipse(cx,cy-cell*0.29,cell*0.15,cell*0.18,0,0,6.283); ctx.fill();
+    ctx.strokeStyle="rgba(120,50,20,0.8)"; ctx.lineWidth=1.2; ctx.stroke();
+  } else if (tw.type==="bell"){
+    ctx.strokeStyle="#3d2c1c"; ctx.lineWidth=Math.max(2,cell*0.08);
+    ctx.beginPath();
+    ctx.moveTo(cx-cell*0.3,cy+cell*0.3); ctx.lineTo(cx-cell*0.3,cy-cell*0.34);
+    ctx.lineTo(cx+cell*0.3,cy-cell*0.34); ctx.lineTo(cx+cell*0.3,cy+cell*0.3); ctx.stroke();
+    const swing=Math.sin(t*2+tw.x)*0.06 + (tw.flash>0?0.35:0);
+    ctx.save(); ctx.translate(cx,cy-cell*0.32); ctx.rotate(swing);
+    const bg=ctx.createLinearGradient(-cell*0.2,0,cell*0.2,0);
+    bg.addColorStop(0,"#8a6428"); bg.addColorStop(0.5,"#e8b95a"); bg.addColorStop(1,"#8a6428");
+    ctx.fillStyle=bg; ctx.beginPath();
+    ctx.moveTo(-cell*0.09,0); ctx.quadraticCurveTo(-cell*0.2,cell*0.3,-cell*0.24,cell*0.42);
+    ctx.lineTo(cell*0.24,cell*0.42); ctx.quadraticCurveTo(cell*0.2,cell*0.3,cell*0.09,0);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle="#6e4f1e"; ctx.fillRect(-cell*0.26,cell*0.42,cell*0.52,cell*0.07);
+    ctx.restore();
+    if (tw.flash>0){ ctx.strokeStyle="rgba(255,217,160,"+(tw.flash*6)+")"; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(cx,cy,cell*(0.6+(0.09-tw.flash)*6),0,6.283); ctx.stroke(); }
+  } else if (tw.type==="harpoon"){
+    ctx.strokeStyle="#4a3620"; ctx.lineWidth=Math.max(2,cell*0.08);
+    ctx.beginPath();
+    ctx.moveTo(cx-cell*0.28,cy+cell*0.3); ctx.lineTo(cx,cy-cell*0.05);
+    ctx.lineTo(cx+cell*0.28,cy+cell*0.3); ctx.stroke();
+    ctx.save(); ctx.translate(cx,cy-cell*0.08); ctx.rotate(tw.angle);
+    const rec=tw.recoil>0?tw.recoil*cell*0.1:0;
+    ctx.strokeStyle="#7a5a34"; ctx.lineWidth=Math.max(2.4,cell*0.09);
+    ctx.beginPath(); ctx.moveTo(-cell*0.3-rec,0); ctx.lineTo(cell*0.42-rec,0); ctx.stroke();
+    ctx.fillStyle="#dfeaf2"; ctx.beginPath();
+    ctx.moveTo(cell*0.42-rec,-cell*0.09); ctx.lineTo(cell*0.62-rec,0); ctx.lineTo(cell*0.42-rec,cell*0.09);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  // level pips
+  for (let i=0;i<tw.lvl;i++){
+    ctx.fillStyle="#ffd166";
+    ctx.beginPath(); ctx.arc(cx+(i-(tw.lvl-1)/2)*cell*0.16, cy+cell*0.44, Math.max(2,cell*0.045),0,6.283); ctx.fill();
+  }
+  if (st.submerged){
+    ctx.fillStyle="rgba(30,105,160,0.45)";
+    ctx.fillRect(PX(tw.x),PY(tw.y)+cell*0.45,cell,cell*0.55);
+    ctx.fillStyle="#dff3ff"; ctx.font="bold "+Math.round(cell*0.3)+"px sans-serif";
+    ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText(S.boons.stilts?"½":"✕",cx,cy-cell*0.42);
+  }
+  if (S.selTower===tw){
+    ctx.strokeStyle="#3fd0c9"; ctx.lineWidth=2.4;
+    ctx.strokeRect(PX(tw.x)+2,PY(tw.y)+2,cell-4,cell-4);
+  }
+}
+function drawEnemy(e,t){
+  const cell=view.cell, cx=PX(e.x), cy=PY(e.y), r=e.r*cell;
+  const bob=Math.sin(t*6+e.wob)*cell*0.03;
+  ctx.save(); ctx.translate(cx,cy+bob);
+  if (e.slowT>0){ ctx.fillStyle="rgba(140,220,255,0.35)";
+    ctx.beginPath(); ctx.arc(0,0,r*1.35,0,6.283); ctx.fill(); }
+  const flash = e.hitT>0;
+  if (e.type==="crab"||e.type==="hermit"){
+    ctx.strokeStyle= e.type==="crab"?"#a03a2a":"#5a6b7a"; ctx.lineWidth=Math.max(1.6,cell*0.045);
+    for (const s of [-1,1]) for (let i=0;i<3;i++){
+      const ph=Math.sin(t*10+e.wob+i*1.4)*cell*0.05;
+      ctx.beginPath(); ctx.moveTo(s*r*0.7,r*0.25);
+      ctx.lineTo(s*r*1.45, r*0.75+ph); ctx.stroke();
+    }
+    ctx.fillStyle= flash?"#ffffff":(e.type==="crab"?"#d95536":"#7d8fa3");
+    ctx.beginPath(); ctx.ellipse(0,0,r*1.05,r*0.78,0,0,6.283); ctx.fill();
+    if (e.type==="hermit"){ ctx.fillStyle=flash?"#fff":"#c98f4e";
+      ctx.beginPath(); ctx.arc(-r*0.25,-r*0.35,r*0.62,0,6.283); ctx.fill();
+      ctx.strokeStyle="#8a5f2c"; ctx.lineWidth=2; ctx.beginPath();
+      ctx.arc(-r*0.25,-r*0.35,r*0.4,0.4,4.4); ctx.stroke(); }
+    for (const s of [-1,1]){ // claws
+      ctx.fillStyle= flash?"#fff":(e.type==="crab"?"#e86a44":"#93a7ba");
+      ctx.beginPath(); ctx.arc(s*r*1.1,-r*0.55,r*0.42,0,6.283); ctx.fill();
+    }
+    ctx.fillStyle="#1c1410";
+    ctx.beginPath(); ctx.arc(r*0.3,-r*0.3,r*0.13,0,6.283); ctx.arc(r*0.62,-r*0.18,r*0.13,0,6.283); ctx.fill();
+  } else if (e.type==="eel"||e.type==="mite"){
+    const col = e.type==="eel" ? (flash?"#fff":"#57c8b4") : (flash?"#fff":"#c9a7eb");
+    ctx.strokeStyle=col; ctx.lineCap="round";
+    for (let i=4;i>=0;i--){
+      ctx.lineWidth=Math.max(2,r*(0.85-i*0.14));
+      const sx=-i*r*0.55, sy=Math.sin(t*9+e.wob-i*0.9)*r*0.42;
+      ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(sx+r*0.5,Math.sin(t*9+e.wob-(i-1)*0.9)*r*0.42); ctx.stroke();
+    }
+    ctx.fillStyle="#10222e"; ctx.beginPath(); ctx.arc(r*0.42,-r*0.15,r*0.14,0,6.283); ctx.fill();
+    if (e.type==="eel"){ ctx.fillStyle="rgba(190,255,240,0.8)";
+      ctx.beginPath(); ctx.arc(r*0.1,-r*0.4,r*0.16,0,6.283); ctx.fill(); }
+  } else if (e.type==="jelly"){
+    ctx.strokeStyle= flash?"#fff":"rgba(255,150,200,0.85)"; ctx.lineWidth=Math.max(1.6,cell*0.04);
+    for (let i=-2;i<=2;i++){
+      ctx.beginPath(); ctx.moveTo(i*r*0.34,r*0.25);
+      ctx.quadraticCurveTo(i*r*0.34+Math.sin(t*5+e.wob+i)*r*0.3, r*0.8, i*r*0.3, r*1.25); ctx.stroke();
+    }
+    const jg=ctx.createRadialGradient(0,-r*0.3,r*0.1,0,0,r*1.15);
+    jg.addColorStop(0, flash?"#ffffff":"rgba(255,205,235,0.95)");
+    jg.addColorStop(1,"rgba(240,110,180,0.55)");
+    ctx.fillStyle=jg; ctx.beginPath(); ctx.arc(0,0,r,Math.PI,0);
+    ctx.quadraticCurveTo(r*0.5,r*0.42,0,r*0.3); ctx.quadraticCurveTo(-r*0.5,r*0.42,-r,0); ctx.fill();
+    ctx.fillStyle="rgba(255,240,190,"+(0.7+0.3*Math.sin(t*4+e.wob))+")";
+    ctx.beginPath(); ctx.arc(0,-r*0.3,r*0.3,0,6.283); ctx.fill();
+  } else if (e.type==="turtle"){
+    ctx.fillStyle= flash?"#fff":"#5d8a5a";
+    ctx.beginPath(); ctx.arc(r*0.95,0,r*0.42,0,6.283); ctx.fill();      // head
+    ctx.fillStyle= flash?"#fff":"#4a7a52";
+    for (const [fx,fy] of [[0.6,0.75],[0.6,-0.75],[-0.6,0.75],[-0.6,-0.75]]){
+      ctx.beginPath(); ctx.ellipse(fx*r,fy*r,r*0.4,r*0.26,fx*fy,0,6.283); ctx.fill(); }
+    const sg=ctx.createRadialGradient(-r*0.3,-r*0.3,r*0.2,0,0,r*1.2);
+    sg.addColorStop(0, flash?"#ffffff":"#7fae6d"); sg.addColorStop(1,"#3e6640");
+    ctx.fillStyle=sg; ctx.beginPath(); ctx.ellipse(0,0,r*1.12,r*0.95,0,0,6.283); ctx.fill();
+    ctx.strokeStyle="rgba(30,60,35,0.7)"; ctx.lineWidth=1.8;
+    ctx.beginPath(); ctx.ellipse(0,0,r*0.62,r*0.5,0,0,6.283); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-r*1.1,0); ctx.lineTo(r*1.1,0);
+    ctx.moveTo(0,-r*0.93); ctx.lineTo(0,r*0.93); ctx.stroke();
+    ctx.fillStyle="#e8e2d0";   // barnacles
+    for (let i=0;i<4;i++){ const a=hash(i,7)*6.28;
+      ctx.beginPath(); ctx.arc(Math.cos(a)*r*0.75,Math.sin(a)*r*0.6,r*0.13,0,6.283); ctx.fill(); }
+  } else if (e.type==="boss"){
+    for (let i=5;i>=1;i--){   // serpent coils
+      const sx=-i*r*0.62, sy=Math.sin(t*3.2+e.wob-i*0.85)*r*0.5;
+      ctx.fillStyle= flash?"#fff":(i%2?"#1e6f6a":"#27857d");
+      ctx.beginPath(); ctx.arc(sx,sy,r*(0.95-i*0.09),0,6.283); ctx.fill();
+      ctx.fillStyle="rgba(160,255,235,0.5)";
+      ctx.beginPath(); ctx.moveTo(sx,sy-r*(0.95-i*0.09));
+      ctx.lineTo(sx-r*0.3,sy-r*1.35); ctx.lineTo(sx+r*0.25,sy-r*0.8); ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle= flash?"#fff":"#2b968c";
+    ctx.beginPath(); ctx.ellipse(r*0.25,0,r*1.05,r*0.8,0,0,6.283); ctx.fill();
+    ctx.fillStyle="#e8f6f2";   // horns & teeth
+    for (const s of [-1,1]){ ctx.beginPath();
+      ctx.moveTo(-r*0.2,s*r*0.55); ctx.lineTo(-r*0.95,s*r*1.05); ctx.lineTo(r*0.15,s*r*0.8);
+      ctx.closePath(); ctx.fill(); }
+    for (let i=0;i<4;i++){ ctx.beginPath();
+      const tx=r*(0.55+i*0.2);
+      ctx.moveTo(tx,r*0.42); ctx.lineTo(tx+r*0.09,r*0.72); ctx.lineTo(tx+r*0.18,r*0.42);
+      ctx.closePath(); ctx.fill(); }
+    ctx.fillStyle="#ffd166"; ctx.beginPath(); ctx.arc(r*0.55,-r*0.32,r*0.17,0,6.283); ctx.fill();
+    ctx.fillStyle="#10222e"; ctx.beginPath(); ctx.arc(r*0.6,-r*0.32,r*0.08,0,6.283); ctx.fill();
+  }
+  ctx.restore();
+  // hp bar
+  if (e.hp<e.maxhp){
+    const bw=cell*(e.boss?1.7:0.78), bh=e.boss?7:4.5;
+    const bx=cx-bw/2, by=cy-r-cell*0.34;
+    ctx.fillStyle="rgba(0,0,0,0.55)"; ctx.fillRect(bx-1,by-1,bw+2,bh+2);
+    const frac=clamp(e.hp/e.maxhp,0,1);
+    ctx.fillStyle= frac>0.5?"#7be382":frac>0.25?"#ffd166":"#ff6b6b";
+    ctx.fillRect(bx,by,bw*frac,bh);
+    if (e.boss){ ctx.fillStyle="#fff"; ctx.font="800 "+Math.max(11,Math.round(cell*0.3))+"px sans-serif";
+      ctx.textAlign="center"; ctx.textBaseline="bottom"; ctx.fillText("THE LEVIATHAN",cx,by-3); }
+  }
+}
+
+/* ---------- UI wiring ---------- */
+const cardEls = {};
+function buildCards(){
+  const host=$("cards"); host.innerHTML="";
+  Object.keys(TOWERS).forEach((type,i)=>{
+    const d=TOWERS[type];
+    const b=document.createElement("button"); b.className="card";
+    b.innerHTML='<div class="icon">'+d.icon+'</div><div><div class="nm">'+d.name+
+      '<span class="key">'+(i+1)+'</span></div><div class="ds">'+d.desc+'</div></div>'+
+      '<div class="cost"></div>';
+    b.addEventListener("click",()=>{ ensureAudio(); selectBuild(type); });
+    host.appendChild(b); cardEls[type]=b;
+  });
+}
+function selectBuild(type){
+  if (S.phase!=="build" && S.phase!=="wave") return;
+  S.buildSel = (S.buildSel===type) ? null : type;
+  S.selTower=null;
+  if (S.buildSel) setHint("Placing "+TOWERS[type].name+" — click a tile. Height pips show flood risk; the ghost ring is its range.");
+  refreshUI();
+}
+function setHint(msg){ $("hint").textContent = msg; }
+function waveSummary(w){
+  const counts={};
+  for (const e of buildWave(w)) counts[e.type]=(counts[e.type]||0)+1;
+  return Object.keys(counts).map(k=>counts[k]+"× "+ENEMIES[k].name).join(" · ");
+}
+function refreshStats(){
+  $("gold").textContent=S.gold; $("lives").textContent=S.lives;
+  $("wave").textContent=S.endless? S.wave+" ∞" : S.wave+" / "+FINAL_WAVE;
+  $("score").textContent=S.score;
+}
+function refreshUI(){
+  refreshStats();
+  const tide=tideNow();
+  $("tideInfo").innerHTML="Wave "+S.wave+": <b>"+TIDE_NAMES[tide]+"</b><br>"+
+    "Next wave: "+TIDE_NAMES[tideForWave(S.wave+1)].split("—")[0].trim().toLowerCase()+".";
+  $("nextInfo").textContent="Incoming: "+waveSummary(S.wave)+
+    (S.wave===3?"  ⚠️ A second channel opens next wave!":"")+
+    (S.wave===FINAL_WAVE&&!S.endless?"  ⚠️ Something huge rides this tide.":"");
+  for (const type of Object.keys(TOWERS)){
+    const el=cardEls[type]; if(!el) continue;
+    el.className="card"+(S.buildSel===type?" sel":"");
+    el.disabled = S.gold<costOf(type) || (S.phase!=="build"&&S.phase!=="wave");
+    const costEl=el.children[2]; if (costEl) costEl.textContent=costOf(type)+"g";
+  }
+  const sb=$("startBtn");
+  if (S.phase==="build"){ sb.disabled=false; sb.innerHTML="▶&nbsp; SEND WAVE "+S.wave; }
+  else if (S.phase==="wave"){ sb.disabled=true; sb.innerHTML="🌊 WAVE "+S.wave+" INCOMING… ("+(S.queue.length+S.enemies.length)+" left)"; }
+  else { sb.disabled=true; sb.innerHTML="▶&nbsp; SEND THE WAVE"; }
+  $("speedBtn").textContent="Speed "+S.speed+"×";
+  $("speedBtn").className="btn"+(S.speed>1?" on":"");
+  $("pauseBtn").textContent=S.paused?"▶ Resume":"⏸ Pause";
+  $("pauseBtn").className="btn"+(S.paused?" on":"");
+  $("muteBtn").textContent=S.muted?"🔇 Muted":"🔊 Sound";
+  $("best").textContent=S.best>0?("🏆 Best score: "+S.best):"";
+  renderSelPanel();
+}
+function renderSelPanel(){
+  const panel=$("selPanel"), t=S.selTower;
+  if (!t || !S.towers.includes(t)){ panel.style.display="none"; panel.innerHTML=""; return; }
+  const d=TOWERS[t.type], st=towerStats(t);
+  panel.style.display="block"; panel.innerHTML="";
+  const nm=document.createElement("div"); nm.className="nm";
+  nm.textContent=d.icon+" "+d.name+" · Lv "+t.lvl+(st.syn?"  (+"+Math.min(st.syn,3)*15+"% lantern synergy)":"");
+  panel.appendChild(nm);
+  const ds=document.createElement("div"); ds.className="ds";
+  ds.textContent = t.type==="wall" ? "Stone tide-gate. It holds back feet, not water." :
+    "Damage "+st.dmg.toFixed(0)+" · "+st.rate.toFixed(2)+" shots/s · range "+st.range.toFixed(1)+
+    " · ground height "+ELEV[t.y][t.x]+(st.submerged?" · 🌊 FLOODED this wave":"");
+  panel.appendChild(ds);
+  const row=document.createElement("div"); row.className="row";
+  if (t.type!=="wall" && t.lvl<3){
+    const up=document.createElement("button"); up.className="btn";
+    up.textContent="⬆ Upgrade "+upgradeCost(t)+"g";
+    up.disabled=S.gold<upgradeCost(t);
+    up.addEventListener("click",()=>{ ensureAudio();
+      if (S.gold>=upgradeCost(t)){ S.gold-=upgradeCost(t); t.invested+=upgradeCost(t); t.lvl++;
+        burst(t.x+0.5,t.y+0.5,"#ffd166",18,2); sfx("coin"); refreshUI(); } });
+    row.appendChild(up);
+  }
+  const sell=document.createElement("button"); sell.className="btn";
+  const refund=Math.floor(t.invested*0.7);
+  sell.textContent="Sell +"+refund+"g";
+  sell.addEventListener("click",()=>{ ensureAudio();
+    S.gold+=refund; S.towers=S.towers.filter(o=>o!==t); S.selTower=null;
+    burst(t.x+0.5,t.y+0.5,"#bfe8ff",10,1.5); sfx("coin"); repathAll(); refreshUI(); });
+  row.appendChild(sell);
+  panel.appendChild(row);
+}
+
+/* overlays */
+function hideOverlay(){ const o=$("overlay"); o.className="hidden"; o.innerHTML=""; }
+function showSheet(html){
+  const o=$("overlay"); o.className=""; o.innerHTML="";
+  const sheet=document.createElement("div"); sheet.className="sheet"; sheet.innerHTML=html;
+  o.appendChild(sheet); return sheet;
+}
+function addBtn(sheet,label,fn,ghost){
+  const b=document.createElement("button");
+  b.className="bigbtn"+(ghost?" ghost":""); b.textContent=label;
+  b.addEventListener("click",()=>{ ensureAudio(); fn(); });
+  sheet.appendChild(b); return b;
+}
+function showTitle(){
+  S.phase="title";
+  const sheet=showSheet(
+    '<h2><span class="tide">TIDE</span><span class="wall">WALL</span></h2>'+
+    '<div class="hook">The sea redraws the battlefield every wave. Hold the lantern harbor.</div>'+
+    '<p>Sea creatures ride the tide toward your town gate. Build <b>lantern posts</b>, '+
+    '<b>fog bells</b> and <b>harpoon rigs</b>, bend their path with <b>tide-gate walls</b> — '+
+    'but every wave the water rises and <span class="teal">floods the low ground</span>, '+
+    'drowning your towers and opening shortcuts for eels and jellies.</p>'+
+    '<ul>'+
+    '<li>🏮 <b>Lanterns</b> fire from stilts, flood or not — and speed up neighbours.</li>'+
+    '<li>🔔 <b>Bells</b> splash and slow. 🎯 <b>Harpoons</b> crack armor and bosses.</li>'+
+    '<li>🌊 Watch the <b>tide forecast</b> and the height pips before you build.</li>'+
+    '<li>🧱 Maze the path, but you can never seal it shut.</li>'+
+    '<li>Survive <b>12 waves</b> — the last one brings <b>THE LEVIATHAN</b>.</li>'+
+    '</ul>');
+  addBtn(sheet,"🏮  LIGHT THE LANTERNS",()=>{ newGame(); sfx("horn"); });
+  refreshUI();
+}
+function showBoons(bonus,interest){
+  const sheet=showSheet(
+    '<h2 style="font-size:32px;letter-spacing:3px;">🌊 WAVE '+S.wave+' REPELLED</h2>'+
+    '<p style="text-align:center;">Wave bonus <b class="amber">+'+bonus+'g</b>'+
+    (interest?' · harbor interest <b class="amber">+'+interest+'g</b>':'')+
+    '<br>The tide turns. Choose one blessing before wave '+(S.wave+1)+'.</p>');
+  const row=document.createElement("div"); row.className="boons";
+  pendingBoons.forEach((b,i)=>{
+    const el=document.createElement("button"); el.className="boon";
+    el.innerHTML='<div class="ic">'+b.icon+'</div><div class="nm">'+b.name+'</div><div class="ds">'+b.desc+'</div>';
+    el.addEventListener("click",()=>{ ensureAudio(); chooseBoon(i); });
+    row.appendChild(el);
+  });
+  sheet.appendChild(row);
+}
+function showEnd(won){
+  const sheet=showSheet(won?
+    '<h2 style="font-size:38px;">🏮 <span class="wall">DAWN BREAKS</span></h2>'+
+    '<div class="hook">The Leviathan is beaten back, and every lantern still burns.</div>'+
+    '<p style="text-align:center;">You held the harbor through all 12 waves.<br>'+
+    'Creatures repelled: <b>'+S.kills+'</b> · Town health left: <b>'+S.lives+'</b></p>'+
+    '<div class="finalscore">Score <b>'+S.score+'</b>'+(S.score>=S.best?' 🏆 new best!':' · best '+S.best)+'</div>'
+    :
+    '<h2 style="font-size:38px;">🌊 <span class="tide">THE TIDE TAKES THE TOWN</span></h2>'+
+    '<div class="hook">The lanterns gutter out, one by one, under black water.</div>'+
+    '<p style="text-align:center;">You fell on wave <b>'+S.wave+'</b> after repelling <b>'+S.kills+'</b> creatures.<br>'+
+    'Tip: build on high ground before high tide, and let walls make them walk the long way.</p>'+
+    '<div class="finalscore">Score <b>'+S.score+'</b> · best '+S.best+'</div>');
+  if (won) addBtn(sheet,"🌊  ENDLESS TIDE →",continueEndless);
+  addBtn(sheet,"↻  PLAY AGAIN",()=>{ newGame(); }, won);
+}
+
+/* input */
+function tileFromEvent(ev){
+  const r=canvas.getBoundingClientRect();
+  const x=Math.floor((ev.clientX-r.left-view.ox)/view.cell);
+  const y=Math.floor((ev.clientY-r.top-view.oy)/view.cell);
+  return (x>=0&&x<COLS&&y>=0&&y<ROWS)?{x,y}:null;
+}
+canvas.addEventListener("mousemove",ev=>{ S.hover=tileFromEvent(ev); });
+canvas.addEventListener("mouseleave",()=>{ S.hover=null; });
+canvas.addEventListener("click",ev=>{
+  ensureAudio();
+  if (S.phase!=="build" && S.phase!=="wave") return;
+  const tile=tileFromEvent(ev); if(!tile) return;
+  if (S.buildSel){ placeAt(tile.x,tile.y,S.buildSel); refreshUI(); return; }
+  S.selTower=towerAt(tile.x,tile.y);
+  refreshUI();
+});
+canvas.addEventListener("contextmenu",ev=>{ ev.preventDefault(); S.buildSel=null; S.selTower=null; refreshUI(); });
+$("startBtn").addEventListener("click",()=>{ ensureAudio(); startWave(); });
+$("speedBtn").addEventListener("click",()=>{ ensureAudio(); cycleSpeed(); });
+$("pauseBtn").addEventListener("click",()=>{ ensureAudio(); togglePause(); });
+$("muteBtn").addEventListener("click",()=>{
+  S.muted=!S.muted;
+  try{localStorage.setItem("tidewall_muted",S.muted?"1":"0");}catch(e){}
+  refreshUI();
+});
+function cycleSpeed(){ S.speed = S.speed>=3?1:S.speed+1; refreshUI(); }
+function togglePause(){ if (S.phase==="wave"){ S.paused=!S.paused; refreshUI(); } }
+window.addEventListener("keydown",ev=>{
+  const k=ev.key.toLowerCase();
+  if (k>="1"&&k<="4"){ ensureAudio(); selectBuild(Object.keys(TOWERS)[Number(k)-1]); }
+  else if (k===" "){ ev.preventDefault(); ensureAudio();
+    if (S.phase==="build") startWave(); else togglePause(); }
+  else if (k==="p") togglePause();
+  else if (k==="f") cycleSpeed();
+  else if (k==="escape"){ S.buildSel=null; S.selTower=null; refreshUI(); }
+});
+
+/* main loop */
+let lastTs=0, uiTick=0;
+function frame(ts){
+  requestAnimationFrame(frame);
+  const dt=Math.min(0.05,(ts-lastTs)/1000||0.016); lastTs=ts;
+  if (!S.paused){
+    const steps=S.phase==="wave"?S.speed:1;
+    for (let i=0;i<steps;i++) update(dt);
+  } else S.time+=dt*0.15;
+  draw();
+  if (++uiTick%20===0 && S.phase==="wave") refreshUI();
+}
+
+/* boot */
+buildCards();
+fit();
+S.gold=230; S.lives=20;   // so the title screen shows a living harbor behind it
+showTitle();
+requestAnimationFrame(frame);
+
+/* exposed for headless logic tests */
+window.TIDEWALL={S,findPath,canPlace,placeAt,newGame,startWave,update,chooseBoon,draw,fit,showTitle,
+                 tideForWave,buildWave,blockedSet,towerStats,ENEMIES,TOWERS,ELEV,COLS,ROWS,SPAWNS,GOAL};
+</script>
+</body>
+</html>
